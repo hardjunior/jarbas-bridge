@@ -1,0 +1,15 @@
+config.txt
+*-config.txt
+run-*/
+entrega/
+!entrega/flipper/
+test/
+*.exe
+*.log
+*.bak
+*.v1
+bridge-client-test
+bridge-server
+bridge-server-new
+*.test
+*.bak*

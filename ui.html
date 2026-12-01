@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarbas Mesh — Gestão de Rede</title>
+<style>
+  :root{--bg:#0f1420;--panel:#171e2e;--panel2:#1e2740;--border:#2a3550;--text:#e6ebf5;--muted:#8fa0bf;--ok:#2ecc71;--off:#e74c3c;--acc:#4f8cff;--mono:ui-monospace,Consolas,Menlo,monospace}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px;max-width:1200px;margin:0 auto}
+  h1{font-size:20px;margin-bottom:4px}
+  h2{font-size:15px;margin:22px 0 10px;color:var(--acc);border-bottom:1px solid var(--border);padding-bottom:6px}
+  .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+  .card{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px}
+  .card .name{font-weight:600;font-size:14px}
+  .card .meta{color:var(--muted);font-size:11px;font-family:var(--mono)}
+  .badge{display:inline-block;padding:1px 8px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase}
+  .badge.on{background:rgba(46,204,113,.15);color:var(--ok);border:1px solid rgba(46,204,113,.4)}
+  .badge.off{background:rgba(231,76,60,.12);color:var(--off);border:1px solid rgba(231,76,60,.4)}
+  .badge.self{background:rgba(79,140,255,.15);color:var(--acc);border:1px solid rgba(79,140,255,.4)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  input[type=text],select{background:var(--panel2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px 10px;font-size:13px}
+  input[type=text]{flex:1;min-width:200px;font-family:var(--mono)}
+  button{background:var(--acc);border:none;color:#fff;border-radius:6px;padding:8px 14px;font-size:13px;cursor:pointer}
+  button:hover{filter:brightness(1.15)}
+  button.ghost{background:var(--panel2);border:1px solid var(--border);color:var(--text)}
+  button.danger{background:var(--off)}
+  pre{background:#0a0e17;border:1px solid var(--border);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;margin-top:10px}
+  .ok{color:var(--ok)} .err{color:var(--off)} .muted{color:var(--muted)}
+  .table{width:100%;border-collapse:collapse;font-size:13px}
+  .table th,.table td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border)}
+  .table th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase}
+  .qbtn{background:var(--panel2);border:1px solid var(--border);color:var(--acc);font-family:var(--mono);font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer}
+  .qbtn:hover{border-color:var(--acc)}
+  .statusline{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-family:var(--mono)}
+  .statusline b{color:var(--text)}
+  .nota{background:#0d1424;border:1px solid var(--border);border-left:3px solid var(--acc);border-radius:6px;padding:6px 8px;font-size:12px;white-space:pre-wrap;word-break:break-word;margin-top:4px;max-height:120px;overflow:auto}
+  .nota .cred{font-family:var(--mono);font-size:11px}
+  .card a.qbtn{text-decoration:none;display:inline-block}
+  .qbtn.off,.qbtn[disabled]{opacity:.4;cursor:not-allowed}
+  h2{cursor:pointer;user-select:none}
+  h2 .seta{float:right;font-size:11px;opacity:.7}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .modalbox{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;width:min(620px,94vw);display:flex;flex-direction:column;gap:6px;max-height:90vh;overflow:auto}
+  .modalbox label{font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:6px}
+  .modalbox textarea{background:#0a0e17;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:10px;font-family:var(--mono);font-size:12px;min-height:170px;resize:vertical}
+</style>
+</head>
+<body>
+<h1>🕸️ Jarbas Mesh — Gestão de Rede</h1>
+<div class="sub">Bridge v3 · Tailscale mesh · execução remota · SSH/SFTP · FTP · WinRM · RDP</div>
+
+<div class="panel">
+  <div class="row">
+    <label class="muted">Chave API:</label>
+    <input type="text" id="key" placeholder="KEY do bridge-server">
+    <button id="btnSaveKey">Guardar</button>
+    <button class="ghost" id="btnRefresh">↻ Atualizar</button>
+  </div>
+  <div id="keyBanner" style="margin-top:10px;padding:8px 10px;border-radius:8px;background:rgba(231,76,60,.10);border:1px solid rgba(231,76,60,.35);color:var(--off);font-size:12px;display:none">
+    🔒 Fora da rede de confiança (LAN/tailnet) — a chave <b>não</b> é enviada automaticamente para proteger a execução remota.
+    Cola a chave acima (está no <code>config.txt</code> do bridge) e carrega <b>Guardar</b>.
+  </div>
+  <div class="statusline" id="statusline" style="margin-top:10px"></div>
+</div>
+
+<h2>🌐 Tailscale — rede mesh</h2>
+<div class="panel"><div class="grid" id="mesh"></div></div>
+
+<h2>🔌 Dispositivos ligados ao bridge</h2>
+<div class="panel"><div class="grid" id="devices"></div></div>
+
+<h2>📝 Anotações e acessos guardados</h2>
+<div class="panel">
+  <div class="sub" style="margin:0 0 10px">Credenciais, avisos e link do ecrã remoto por dispositivo. Ficam guardados em <code>notas.json</code> mesmo com o dispositivo desligado.</div>
+  <div class="grid" id="notas"></div>
+</div>
+
+<div class="modal" id="notaModal">
+  <div class="modalbox">
+    <h3 id="notaDev" style="font-size:15px"></h3>
+    <label for="notaLink">Link do ecrã remoto (botão 🖥️ abre num separador)</label>
+    <input type="text" id="notaLink" placeholder="https://... (vazio = sem botão de ecrã)">
+    <label for="notaTexto">Anotações — credenciais, PIN, avisos</label>
+    <textarea id="notaTexto" placeholder="ex:&#10;AnyDesk ID: 123456789&#10;AnyDesk senha: xxx&#10;Windows: PIN do utilizador (só ele sabe)"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="notaSave">Guardar</button>
+      <button class="ghost" id="notaCancel">Cancelar</button>
+      <button class="danger" id="notaDel">Apagar nota</button>
+    </div>
+  </div>
+</div>
+
+<h2>🔑 Chaves de acesso</h2>
+<div class="panel">
+  <div class="row">
+    <input type="text" id="novaChaveNome" placeholder="nome da chave (ex: browser-junior · script-backup · portatil)">
+    <button id="btnNovaChave">Criar chave</button>
+    <button class="ghost" id="btnVerChaves">↻</button>
+  </div>
+  <div class="sub" style="margin:8px 0 0">A <b>principal</b> vem do <code>config.txt</code> (é a que os dispositivos usam). As criadas aqui servem para browsers, scripts e máquinas — revoga as que já não usares.</div>
+  <div class="grid" id="chaves" style="margin-top:10px"></div>
+</div>
+
+<h2>⚡ Execução remota</h2>
+<div class="panel">
+  <div class="row">
+    <select id="execDevice" style="min-width:200px"></select>
+    <input type="text" id="execCmd" placeholder="comando ex: hostname && whoami  |  start chrome  |  ipconfig">
+    <button id="btnExec">Executar</button>
+    <span class="muted" style="font-size:11px">timeout (s):</span>
+    <input type="text" id="execTimeout" value="15" style="width:60px;font-family:var(--mono)">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="qbtn" data-cmd="hostname && whoami && ver">🆔 identidade</button>
+    <button class="qbtn" data-cmd="ipconfig /all">🌐 rede</button>
+    <button class="qbtn" data-cmd="tasklist | findstr /i chrome">🔍 chrome ativo?</button>
+    <button class="qbtn" data-cmd="echo ARRANCA && start chrome">🚀 abrir chrome</button>
+    <button class="qbtn" data-cmd="powershell -NoProfile -Command \"Get-Item C:\Windows\System32\cmd.exe | Select-Object FullName,Length,LastWriteTime | Format-List\"">📁 info ficheiro</button>
+  </div>
+  <pre id="execOut">—</pre>
+</div>
+
+<script>
+let KEY = localStorage.getItem('bridgeKey') || '';
+const $ = id => document.getElementById(id);
+const esc = s => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const api = async (path, params={}, _retried=false, method='GET') => {
+  const p = new URLSearchParams({key:KEY});
+  let opts = {method};
+  if (method === 'POST') {
+    // POST: body JSON com os parâmetros; chave na query
+    opts.headers = {'Content-Type':'application/json'};
+    opts.body = JSON.stringify(params);
+  } else {
+    for (const k in params) p.set(k, params[k]);
+  }
+  // relativo: funciona direto (:4444) e via proxy do player (/rede)
+  const r = await fetch('api/'+path+'?'+p.toString(), opts);
+  if (r.status === 403 && !_retried && path !== 'key') {
+    // chave errada/rotacionada → tenta obter automaticamente e repete
+    if (await autoKey()) return api(path, params, true, method);
+  }
+  if (r.status === 403) throw new Error('chave inválida');
+  if (!r.ok) { let t=''; try{t=(await r.json()).erro||''}catch(e){}; throw new Error('HTTP '+r.status+' '+t); }
+  return r.json();
+};
+
+// obtém a chave automaticamente (GET /api/key — só dentro da rede de confiança)
+const autoKey = async () => {
+  try {
+    const r = await fetch('api/key');
+    if (r.ok) {
+      const d = await r.json();
+      if (d.key) { KEY = d.key; localStorage.setItem('bridgeKey', KEY); hideBanner(); return true; }
+    }
+    if (r.status === 403) showBanner();
+  } catch(e) {}
+  return false;
+};
+const showBanner = () => { const b = $('keyBanner'); if (b) b.style.display='block'; };
+const hideBanner = () => { const b = $('keyBanner'); if (b) b.style.display='none'; };
+// mensagem de erro amigável quando falta a chave
+const errMsg = e => (!KEY && String(e&&e.message).includes('inválida')) ? 'sem chave — cola a chave acima' : (e&&e.message||'erro');
+
+function badge(node){ return '<span class="badge '+(node===null?'on':'off')+'"'+(node!==null?'':'')+'>'+(node===null?'online':'offline')+'</span>'; }
+
+async function loadMesh(){
+  try{
+    const ts = await api('tailscale');
+    const self = ts.Self || {};
+    const peers = Object.values(ts.Peer || {});
+    const el = $('mesh'); el.innerHTML='';
+    const selfCard = document.createElement('div');
+    selfCard.className='card';
+    selfCard.innerHTML = '<div class="name">'+esc(self.HostName)+' <span class="badge self">este PC</span></div>'+
+      '<div class="meta">'+(self.TailscaleIPs||[]).join(', ')+'</div>'+
+      '<div class="meta">'+esc((self.DNSName||'').replace(/\.$/,''))+'</div>';
+    el.appendChild(selfCard);
+    peers.sort((a,b)=>(a.HostName||'').localeCompare(b.HostName||''));
+    for (const p of peers){
+      const d = document.createElement('div'); d.className='card';
+      const last = p.Online ? '' : ' · visto '+(p.LastSeen||'há muito');
+      d.innerHTML = '<div class="name">'+esc(p.HostName||p.DNSName)+' '+badge(p.Online)+'</div>'+
+        '<div class="meta">'+(p.OS||'?')+' · '+(p.TailscaleIPs||[]).join(', ')+'</div>'+
+        '<div class="meta">'+esc((p.DNSName||'').replace(/\.$/,''))+last+'</div>';
+      el.appendChild(d);
+    }
+  }catch(e){ $('mesh').innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'; }
+}
+
+// ---- serviços de acesso: SSH, FTP, WinRM, RDP ----
+const SVC_LABEL = {ssh:'🔐 SSH', ftp:'📁 FTP', winrm:'⚙️ WinRM', rdp:'🖧 RDP'};
+
+async function abrirServico(device, service){
+  try{
+    const r = await api('service', {device, service});
+    const L = [];
+    L.push('SERVIÇO ' + service.toUpperCase() + ' — ' + device);
+    L.push('porta local: ' + r.listen + (r.data_listen ? '   (dados: '+r.data_listen+')' : ''));
+    if (r.remote) L.push('no dispositivo: ' + r.remote);
+    L.push('');
+    L.push(r.comando || '');
+    L.push('');
+    L.push('password: a definida no config do cliente (default = KEY do bridge)');
+    if (service === 'ftp') L.push('nota: o PASV é reescrito para a porta de dados local — funciona com ftp/curl/FileZilla');
+    if (service === 'winrm') L.push('ex.: python -c "import winrm; ..." com transport=basic');
+    $('execOut').className = '';
+    $('execOut').textContent = L.join('\n');
+    try{ await navigator.clipboard.writeText(r.comando); }catch(e){}
+    loadStatus();
+  }catch(e){ alert('ERRO: ' + e.message); }
+}
+
+async function loadDevices(){
+  try{
+    const devs = await api('devices');
+    const el = $('devices'); el.innerHTML='';
+    if (!devs.length){ el.innerHTML='<span class="muted">Nenhum dispositivo ligado ao bridge.</span>'; }
+    const sel = $('execDevice'); sel.innerHTML='';
+    for (const d of devs){
+      const card = document.createElement('div'); card.className='card';
+      // todas as opções no mesmo cartão; desativadas quando o dispositivo não as oferece
+      const sv = d.services || {};
+      const ecra = d.link
+        ? '<a class="qbtn" target="_blank" href="ecra/'+encodeURIComponent(d.real)+'?key='+encodeURIComponent(KEY)+'">🖥️ ecrã</a>'
+        : '<button class="qbtn off" disabled title="sem link de ecrã — define em 📝 notas">🖥️ ecrã</button>';
+      const svcBtn = s => {
+        const disp = (s === 'rdp') || !!sv[s];   // rdp é túnel para 3389; os outros o cliente anuncia
+        const dica = disp ? '' : ' title="o cliente não anunciou este serviço (SERVICES=false ou cliente &lt; v3)"';
+        return '<button class="qbtn'+(disp?'':' off')+'"'+(disp?' data-svc="'+s+'" data-dev="'+esc(d.device)+'"':' disabled')+dica+'>'+SVC_LABEL[s]+'</button>';
+      };
+      const portas = Object.keys(sv).map(k => k + ':' + sv[k][0] + (sv[k][1] ? '/' + sv[k][1] : '')).join(' · ');
+      card.innerHTML = '<div class="name">'+esc(d.device)+' <span class="badge '+(d.busy?'off':'on')+'">'+(d.busy?'ocupado':'online')+'</span></div>'+
+        '<div class="meta">'+(d.os||'?')+' · '+esc(d.ip)+'</div>'+
+        '<div class="meta">desde '+esc(d.since)+'</div>'+
+        (portas ? '<div class="meta">serviços: '+esc(portas)+'</div>' : '<div class="meta">sem serviços embutidos</div>')+
+        (d.nota ? '<div class="nota">'+esc(d.nota)+'</div>' : '')+
+        '<div class="row" style="margin-top:6px">'+ ecra +
+          '<button class="qbtn" data-ren="'+esc(d.device)+'">✏️ nome</button>'+
+          '<button class="qbtn" data-nota="'+esc(d.real)+'">📝 notas</button>'+
+        '</div>'+
+        '<div class="row" style="margin-top:6px">'+
+          ['ssh','ftp','winrm','rdp'].map(svcBtn).join('')+
+        '</div>';
+      el.appendChild(card);
+      const o = document.createElement('option'); o.value=d.device; o.textContent=d.device+' ('+(d.os||'?')+')'; sel.appendChild(o);
+    }
+    if (devs.length) $('btnExec').disabled=false;
+    el.querySelectorAll('[data-ren]').forEach(b=>b.onclick=()=>renameDevice(b.dataset.ren));
+    el.querySelectorAll('[data-svc]').forEach(b=>b.onclick=()=>abrirServico(b.dataset.dev, b.dataset.svc));
+    el.querySelectorAll('[data-nota]').forEach(b=>b.onclick=()=>{
+      const d = devs.find(x=>x.real===b.dataset.nota) || {};
+      abrirNota(b.dataset.nota, d.nota||'', d.link||'');
+    });
+  }catch(e){ $('devices').innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'; }
+}
+
+// ---- anotações por dispositivo (notas.json) ----
+let notaAtual = '';
+
+function abrirNota(device, texto, link){
+  notaAtual = device;
+  $('notaDev').textContent = device;
+  $('notaLink').value = link || '';
+  $('notaTexto').value = texto || '';
+  $('notaModal').style.display = 'flex';
+  $('notaTexto').focus();
+}
+const fecharNota = () => { $('notaModal').style.display='none'; notaAtual=''; };
+
+$('notaSave').onclick = async () => {
+  try{
+    await api('notas', {device: notaAtual, texto: $('notaTexto').value, link: $('notaLink').value}, false, 'POST');
+    fecharNota(); loadDevices(); loadNotasUI();
+  }catch(e){ alert('ERRO: '+e.message); }
+};
+$('notaDel').onclick = async () => {
+  if (!confirm('Apagar a nota de «'+notaAtual+'»?')) return;
+  try{
+    await api('notas', {device: notaAtual}, false, 'DELETE');
+    fecharNota(); loadDevices(); loadNotasUI();
+  }catch(e){ alert('ERRO: '+e.message); }
+};
+$('notaCancel').onclick = fecharNota;
+
+async function loadNotasUI(){
+  const el = $('notas');
+  try{
+    const all = await api('notas');
+    const keys = Object.keys(all||{}).sort();
+    el.innerHTML='';
+    if (!keys.length){ el.innerHTML='<span class="muted">Sem anotações. Usa «📝 notas» num dispositivo.</span>'; return; }
+    for (const dev of keys){
+      const n = all[dev]||{};
+      const card = document.createElement('div'); card.className='card';
+      card.innerHTML = '<div class="name">'+esc(dev)+'</div>'+
+        (n.link ? '<div class="meta">ecrã: '+esc(n.link.slice(0,48))+(n.link.length>48?'…':'')+'</div>' : '<div class="meta">sem link de ecrã</div>')+
+        (n.texto ? '<div class="nota">'+esc(n.texto)+'</div>' : '')+
+        '<div class="row" style="margin-top:6px">'+
+          (n.link ? '<a class="qbtn" target="_blank" href="ecra/'+encodeURIComponent(dev)+'?key='+encodeURIComponent(KEY)+'">🖥️ ecrã</a>' : '')+
+          '<button class="qbtn" data-editnota="'+esc(dev)+'">📝 editar</button>'+
+        '</div>';
+      el.appendChild(card);
+    }
+    el.querySelectorAll('[data-editnota]').forEach(b=>b.onclick=()=>{
+      const d = all[b.dataset.editnota]||{};
+      abrirNota(b.dataset.editnota, d.texto||'', d.link||'');
+    });
+  }catch(e){ el.innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'; }
+}
+
+async function renameDevice(device){
+  const name = prompt('Novo nome para «'+device+'»:', device);
+  if (!name || name === device) return;
+  try{
+    await api('rename', {device, name});
+    loadDevices();
+  }catch(e){ alert('ERRO: '+e.message); }
+}
+
+// ---- mural removido da página rede (posts vivem no mural do player) ----
+
+async function loadStatus(){
+  try{
+    const s = await api('status');
+    $('statusline').innerHTML =
+      '<span>bridge: <b>'+esc(s.versao)+'</b></span>'+
+      '<span>dispositivos: <b>'+s.devices+'</b></span>'+
+      '<span>túnel: <b>'+esc(s.tunnel||'—')+'</b></span>'+
+      '<span>endpoints: <b>'+esc((s.endpoints||[]).join(', '))+'</b></span>';
+  }catch(e){ $('statusline').innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'; }
+}
+
+async function doExec(cmd){
+  const device = $('execDevice').value;
+  const timeout = parseInt($('execTimeout').value||'15',10)||15;
+  if (!device){ $('execOut').textContent='ERRO: escolhe um dispositivo'; return; }
+  if (!cmd){ cmd = $('execCmd').value; }
+  $('execOut').textContent='⏳ a executar em '+device+'…';
+  try{
+    const r = await api('exec', {device, cmd, timeout});
+    $('execOut').className='';
+    $('execOut').textContent = '▶ '+r.cmd+'\n\n'+(r.output||'(sem output)');
+  }catch(e){
+    $('execOut').className='err';
+    $('execOut').textContent='ERRO: '+e.message;
+  }
+}
+
+// ---- chaves de acesso (keys.json) ----
+async function loadChaves(){
+  try{
+    const r = await api('keys');
+    const el = $('chaves'); el.innerHTML='';
+    for (const k of (r.chaves||[])){
+      const card = document.createElement('div'); card.className='card';
+      const usado = k.ultimo_uso && !String(k.ultimo_uso).startsWith('0001');
+      const quando = usado ? 'usada em ' + new Date(k.ultimo_uso).toLocaleString('pt-PT') : 'nunca usada';
+      card.innerHTML = '<div class="name">'+esc(k.nome)+' '+(k.principal?'<span class="badge on">principal</span>':'')+'</div>'+
+        '<div class="meta" style="font-family:var(--mono)">'+esc(k.valor)+'</div>'+
+        (k.principal ? '<div class="meta">definida no config.txt</div>' : '<div class="meta">criada '+new Date(k.criada).toLocaleDateString('pt-PT')+' · '+quando+'</div>')+
+        '<div class="row" style="margin-top:6px">'+
+          (k.principal ? '' :
+            '<button class="qbtn" data-copia="'+esc(k.nome)+'">📋 copiar</button>'+
+            '<button class="qbtn" data-rev="'+esc(k.nome)+'">🗑️ revogar</button>')+
+        '</div>';
+      el.appendChild(card);
+    }
+    if (!(r.chaves||[]).length) el.innerHTML='<span class="muted">Sem chaves.</span>';
+    el.querySelectorAll('[data-rev]').forEach(b=>b.onclick=()=>revogarChave(b.dataset.rev));
+    el.querySelectorAll('[data-copia]').forEach(b=>b.onclick=()=>copiarChave(b.dataset.copia));
+  }catch(e){ $('chaves').innerHTML='<span class="err">'+esc(errMsg(e))+'</span>'; }
+}
+
+async function criarChave(){
+  const nome = ($('novaChaveNome').value||'').trim();
+  if (!nome){ alert('Dá um nome à chave (para saberes onde a usas).'); return; }
+  try{
+    const r = await api('keys', {nome}, false, 'POST');
+    $('novaChaveNome').value='';
+    try{ await navigator.clipboard.writeText(r.valor); }catch(e){}
+    $('execOut').className='';
+    $('execOut').textContent = 'CHAVE CRIADA: '+r.nome+'\n\n'+r.valor+'\n\n(copiada; guarda-a agora — depois só aparece mascarada)\\n\nUsar: cola no campo «Chave API» acima, ou ?key=' + r.valor;
+    loadChaves();
+  }catch(e){ alert('ERRO: '+e.message); }
+}
+
+async function revogarChave(nome){
+  if (!confirm('Revogar a chave «'+nome+'»? Quem a estiver a usar perde acesso.')) return;
+  try{
+    await api('keys', {nome}, false, 'DELETE');
+    loadChaves();
+  }catch(e){ alert('ERRO: '+e.message); }
+}
+
+async function copiarChave(nome){
+  try{
+    const r = await api('keys', {revelar: nome});
+    try{ await navigator.clipboard.writeText(r.valor); }catch(e){}
+    $('execOut').className='';
+    $('execOut').textContent = 'CHAVE ' + r.nome + '\n\n' + r.valor + '\n\n(copiada para a área de transferência)';
+  }catch(e){ alert('ERRO: '+e.message); }
+}
+
+$('btnNovaChave').onclick = criarChave;
+$('btnVerChaves').onclick = loadChaves;
+
+$('btnSaveKey').onclick = () => { KEY=$('key').value.trim(); localStorage.setItem('bridgeKey',KEY); hideBanner(); refresh(); };
+$('btnRefresh').onclick = refresh;
+$('btnExec').onclick = () => doExec($('execCmd').value);
+$('execCmd').addEventListener('keydown', e=>{ if(e.key==='Enter') doExec($('execCmd').value); });
+document.querySelectorAll('.qbtn').forEach(b=>b.onclick=()=>doExec(b.dataset.cmd));
+
+// ---- secções colapsáveis (arrumar a página) ----
+document.querySelectorAll('h2').forEach((h, i) => {
+  const alvo = h.nextElementSibling;
+  if (!alvo || !alvo.classList.contains('panel')) return;
+  const id = 'col-sec-' + i;
+  const seta = document.createElement('span');
+  seta.className = 'seta';
+  seta.textContent = '▾';
+  h.appendChild(seta);
+  const aplicar = oculto => {
+    alvo.style.display = oculto ? 'none' : '';
+    seta.textContent = oculto ? '▸' : '▾';
+    localStorage.setItem(id, oculto ? '1' : '0');
+  };
+  h.onclick = () => aplicar(alvo.style.display !== 'none');
+  if (localStorage.getItem(id) === '1') aplicar(true);
+});
+
+function refresh(){
+  $('key').value=KEY;
+  if (!KEY) { autoKey().then(()=>{ $('key').value=KEY; }); }
+  loadMesh(); loadDevices(); loadNotasUI(); loadStatus(); loadChaves();
+}
+$('key').value = KEY;
+refresh();
+setInterval(loadDevices, 15000);
+setInterval(loadNotasUI, 30000);
+setInterval(loadMesh, 30000);
+setInterval(loadStatus, 30000);
+</script>
+</body>
+</html>

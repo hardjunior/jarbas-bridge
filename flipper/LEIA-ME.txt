@@ -1,0 +1,44 @@
+FLIPPER ZERO — BadUSB do Jarbas Bridge Client
+=============================================
+
+FICHEIROS
+---------
+- jarbas_bridge_instalar.txt ........ PC com sessão ATIVA (desbloqueada)
+- jarbas_bridge_desbloquear_instalar.txt  PC BLOQUEADO (editar password)
+
+COMO USAR
+---------
+1. Copia o(s) ficheiro(s) .txt para a pasta badusb/ do cartão SD do
+   Flipper (USB Mass Storage ou qFlipper).
+2. No Flipper: BadUSB -> escolhe o script -> executa (ou liga o Flipper
+   ao PC e carrega em executar; o script dispara sozinho).
+3. No PC alvo: o script faz Win+D, abre o Executar (Win+R), corre o
+   PowerShell (comando em base64) que baixa o bridge-client.exe de
+   https://SEU-SERVIDOR/bridge/download/bridge-client.exe,
+   executa (self-install em %LOCALAPPDATA%\BridgeClient + autorun
+   ONSTART como SYSTEM) e limpa o temporário.
+4. Verifica em http://player:3780/rede que o dispositivo aparece.
+
+PORQUE BASE64 (importante)
+--------------------------
+O comando é enviado com powershell -EncodedCommand (base64) porque
+caracteres como ":" ";" "(" ")" mudam de tecla entre layouts de teclado
+(US vs PT). O base64 só usa letras, números, + / = — iguais em qualquer
+layout, por isso o script funciona num PC configurado em PT ou US.
+
+VARIANTE BLOQUEADO
+------------------
+Se o PC está bloqueado e CONHECES a password:
+1. Edita jarbas_bridge_desbloquear_instalar.txt
+2. Substitui TROCA_AQUI_PASSWORD pela password real
+3. Executa — desbloqueia, instala e volta a bloquear.
+
+NOTAS
+-----
+- Sem a password e sem sessão ativa, o BadUSB NÃO contorna a tela de
+  login (não há shell para um teclado) — é preciso WinRE (Shift+Restart)
+  para repor o administrador, e BitLocker sem chave bloqueia tudo.
+- O script assume o bridge-server ativo e a URL pública estável
+  (SEU-SERVIDOR). Se o servidor mudar, regera o base64.
+- O ficheiro temporário é apagado (Start-Sleep 6 antes do Remove-Item;
+  se o antivírus atrasar, o ficheiro fica — inofensivo).
