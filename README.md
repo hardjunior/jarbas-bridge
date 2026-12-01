@@ -41,6 +41,12 @@ Cliente (na máquina que queres gerir): qualquer um dos métodos abaixo.
 > O cliente precisa de saber **onde** se ligar: `PROVISION_URL` no config.txt, ou `ENDPOINTS`/`KEY`.
 > Ver [Configuração](#configuração).
 
+**Porque não há aqui um URL pronto a copiar.** Cada operador serve os seus próprios binários
+(`build.sh` gera-os) e o URL de distribuição é, na prática, uma credencial: o cliente pode obter
+`KEY`/`ENDPOINTS` de um endpoint de provisionamento, e quem tiver a `KEY` controla as máquinas ligadas.
+Publicar esse URL num README público seria entregar o acesso — por isso os exemplos são genéricos e o
+endpoint de provisionamento deve ficar fora de páginas públicas (ver [Segurança](#segurança--ler-antes-de-expor)).
+
 ### 1. Windows — um comando (PowerShell, sem admin)
 
 ```powershell
